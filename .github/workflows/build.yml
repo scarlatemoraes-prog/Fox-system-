@@ -2,9 +2,9 @@
 name: Criar APK System Fox PS1
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, master]
-  workflow_dispatch:
 
 jobs:
   build:
@@ -14,34 +14,37 @@ jobs:
       - name: Baixar arquivos
         uses: actions/checkout@v4
 
-      - name: Preparar Java
+      - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar Android
-        uses: android-actions/setup-android@v3
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
 
-      - name: Instalar ferramentas Android
+      - name: Instalar ferramentas
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-
-      - name: Preparar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.6.0'
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Extrair projeto
-        run: unzip -o SystemFox_PS1_Android_Alpha6.zip -d .
+        run: |
+          unzip -o SystemFox_PS1_Android_Alpha6.zip -d extraido
+          find extraido -name settings.gradle -o -name settings.gradle.kts
+
+      - name: Localizar projeto
+        run: |
+          PROJECT_DIR=$(dirname "$(find extraido -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Compilar APK
-        working-directory: ps1-emu
-        run: gradle --no-daemon clean :app:assembleDebug
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon assembleDebug
 
-      - name: Disponibilizar APK
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: SystemFox-PS1-debug-APK
-          path: ps1-emu/app/build/outputs/apk/debug/app-debug.apk
+          path: extraido/**/build/outputs/apk/debug/*.apk
+
